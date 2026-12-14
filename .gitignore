@@ -1,0 +1,9 @@
+# Archivos originales del enunciado y empaquetados locales
+trabajo_final (1).zip
+trabajo_final (1)/
+__MACOSX/
+
+# Sistema y temporales
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plataforma de Gestión de Activos · ACT010-B</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-badge">ACT010-B</div>
+        <div>
+          <h1>Plataforma de Gestión de Activos · CMMS a Decisión RCM II</h1>
+          <p class="subtitle">Universidad Técnica Federico Santa María · Análisis de Confiabilidad, Malos Actores, Programa y Validación</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="datasetBadge" class="status-pill status-neutral">Cargando datos...</span>
+        <button id="btnToggleBatch" class="btn btn-accent" type="button" title="Incorporar o quitar las 4 filas de 07_Lote_prueba.csv">
+          + Incorporar Lote Prueba (07)
+        </button>
+      </div>
+    </div>
+
+    <nav class="tab-nav" aria-label="Módulos de la plataforma">
+      <button class="tab-btn active" data-tab="carga" type="button">1. Carga y Control</button>
+      <button class="tab-btn" data-tab="tablero" type="button">2. Tablero e Indicadores</button>
+      <button class="tab-btn" data-tab="malos" type="button">3. Malos Actores y Criticidad</button>
+      <button class="tab-btn" data-tab="intervencion" type="button">4. FMECA, RCM II y Programa</button>
+      <button class="tab-btn" data-tab="validacion" type="button">5. Validación Excel, Lote e IA</button>
+    </nav>
+
+    <section class="filter-bar" aria-label="Filtros globales">
+      <div class="filter-group">
+        <label for="fPeriod">Período creación</label>
+        <select id="fPeriod">
+          <option value="2025" selected>2025 (Cohorte base)</option>
+          <option value="2026">2026</option>
+          <option value="ALL">Todos (2025–2026)</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="fCutoff">Fecha de corte</label>
+        <input id="fCutoff" type="date" value="2025-12-31" />
+      </div>
+      <div class="filter-group">
+        <label for="fArea">Área</label>
+        <select id="fArea">
+          <option value="ALL">Todas las áreas</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="fTipoEquipo">Familia / Tipo equipo</label>
+        <select id="fTipoEquipo">
+          <option value="ALL">Todos los tipos</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="fCriticidad">Criticidad A/B/C</label>
+        <select id="fCriticidad">
+          <option value="ALL">Todas</option>
+          <option value="A">A · Alta</option>
+          <option value="B">B · Media</option>
+          <option value="C">C · Baja</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button id="btnResetFilters" class="btn btn-ghost" type="button">Restablecer</button>
+      </div>
+      <div class="filter-summary" id="filterSummary"></div>
+    </section>
+  </header>
+
+  <main class="main-content">
+    <!-- TAB 1: CARGA Y CONTROL -->
+    <section id="tab-carga" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Importación de Archivos CMMS y Adjuntos</h2>
+            <p class="muted">Cargue el conjunto completo desde la carpeta <code>./data/</code> o suba manualmente CSVs locales (<code>00_Descarga_CMMS.csv</code> a <code>07_Lote_prueba.csv</code>).</p>
+          </div>
+          <div class="btn-row">
+            <button id="btnReloadDefault" class="btn btn-primary" type="button">Recargar CSVs base (./data/)</button>
+            <label class="btn btn-secondary file-label">
+              Subir archivos CSV
+              <input id="fileUploadInput" type="file" accept=".csv" multiple hidden />
+            </label>
+          </div>
+        </div>
+        <div id="fileDropZone" class="drop-zone">
+          Arrastre aquí uno o más archivos CSV (por ejemplo, <code>00_Descarga_CMMS.csv</code> o <code>07_Lote_prueba.csv</code>) para recalcular automáticamente la plataforma.
+        </div>
+        <div id="fileStatusGrid" class="file-status-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Control de Calidad de Datos y Conciliación (<code>Control_Datos</code>)</h2>
+            <p class="muted">Preservación de identificadores como texto (sin apóstrofo inicial), detección de duplicados exactos, incoherencias cronológicas y conciliación hacia la cohorte principal.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="controlTable">
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th class="num">Original / Detectado</th>
+                <th class="num">Tratado / Cohorte</th>
+                <th class="num">Diferencia</th>
+                <th>Fuente o filtro</th>
+                <th>Regla y justificación</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Explorador Trazable de Registros (<code>CMMS_Tratado</code>)</h2>
+            <p class="muted">Consulte cualquier registro origen con sus marcas de tratamiento y regla de inclusión.</p>
+          </div>
+          <div class="explorer-controls">
+            <input id="expSearch" type="search" placeholder="Buscar OT, Aviso, Equipo o Modo..." />
+            <select id="expFlagFilter">
+              <option value="ALL">Todos los registros</option>
+              <option value="COHORT">Solo cohorte cerrada filtrada</option>
+              <option value="DUP">Duplicados exactos</option>
+              <option value="CHRONO">Fin &lt; Inicio (Duración &lt; 0)</option>
+              <option value="DT_GT_DUR">Detención &gt; Duración OT</option>
+              <option value="PENDING">Correctivos pendientes / no cerrados</option>
+              <option value="BATCH">Solo filas de 07_Lote_prueba</option>
+            </select>
+          </div>
+        </div>
+        <div id="explorerCount" class="muted mb-sm"></div>
+        <div class="table-wrap">
+          <table class="data-table compact" id="explorerTable">
+            <thead>
+              <tr>
+                <th>Origen</th>
+                <th>OT</th>
+                <th>Aviso</th>
+                <th>Creación</th>
+                <th>Equipo</th>
+                <th>Área</th>
+                <th>Tipo</th>
+                <th>Estado</th>
+                <th>Modo de falla</th>
+                <th class="num">Detención (h)</th>
+                <th class="num">Dur. OT (h)</th>
+                <th class="num">HH</th>
+                <th class="num">Costo Total (CLP)</th>
+                <th>Marcas / Regla</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pagination-bar" id="explorerPagination"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TABLERO E INDICADORES -->
+    <section id="tab-tablero" class="tab-panel">
+      <div class="kpi-grid" id="tableroKpiGrid"></div>
+
+      <div class="grid-2-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Tendencia Mensual de Avisos y Detención</h2>
+              <p class="muted" id="trendSubtitle">Base temporal: Mes de creación de la OT · Cohorte correctiva no planificada cerrada</p>
+            </div>
+          </div>
+          <div id="chartMonthlyTrend" class="chart-box"></div>
+          <div id="trendInterpretation" class="callout callout-info"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Mezcla por Tipo de Mantenimiento y Costo</h2>
+              <p class="muted">OT de todos los tipos creadas y cerradas en el período filtrado con datos válidos.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="mixTable">
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th class="num">OT</th>
+                  <th class="num">% OT</th>
+                  <th class="num">HH</th>
+                  <th class="num">% HH</th>
+                  <th class="num">Detención (h)</th>
+                  <th class="num">Costo Total (CLP)</th>
+                  <th class="num">% Costo</th>
+                  <th>Exclusiones / notas</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div id="mixExclusionsNote" class="callout callout-warn mt-md"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Indicadores de Exposición — Activos Piloto (Parte de Operación y Fallas Confirmadas)</h2>
+            <p class="muted">Fuentes: <code>01_Maestro_activos.csv</code>, <code>02_Parte_operacion.csv</code> y <code>03_Fallas_confirmadas.csv</code>. Una falla confirmada cuenta aunque siga sin cierre al corte.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="pilotTable">
+            <thead>
+              <tr>
+                <th>Equipo</th>
+                <th>Área · Tipo</th>
+                <th>Crit.</th>
+                <th class="num">T<sub>req</sub> (h)</th>
+                <th class="num">T<sub>marcha</sub> (h)</th>
+                <th class="num">T<sub>indisp</sub> (h)</th>
+                <th class="num">Disponib. (%)</th>
+                <th class="num">Fallas Conf. (N)</th>
+                <th class="num">Fallas / 1.000 h</th>
+                <th class="num">MTBF (h)</th>
+                <th class="num">Cerradas CMMS</th>
+                <th>Traza</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="pilotReconciliationNote" class="callout callout-info mt-md"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Correctivos No Planificados Pendientes al Corte (Mostrados por Separado)</h2>
+            <p class="muted">Órdenes correctivas creadas en el período en estado <code>ABIERTA</code>, <code>EN EJECUCIÓN</code> o cerradas después de la fecha de corte.</p>
+          </div>
+          <button id="btnInspectPending" class="btn btn-secondary" type="button">Ver todos los registros pendientes</button>
+        </div>
+        <div id="pendingSummaryBox" class="summary-strip"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MALOS ACTORES Y CRITICIDAD -->
+    <section id="tab-malos" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Análisis Jack Knife y Tres Pareto por Modo de Falla</h2>
+            <p class="muted">Metodología Knights (2001): cortes en <code>N/Q</code> y <code>D/N</code>; la igualdad pertenece al grupo alto (<code>≥</code>). Clic en cualquier barra o punto para inspeccionar registros.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btnMalosGeneral" class="btn btn-primary" type="button">Cohorte General</button>
+            <button id="btnMalosBombas" class="btn btn-secondary" type="button">Solo Bombas Centrífugas</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid compact-kpis" id="malosKpiStrip"></div>
+
+        <div class="grid-2-col mt-md">
+          <div>
+            <h3>Gráfico Jack Knife (Ejes Logarítmicos X = nᵢ, Y = Dᵢ / nᵢ)</h3>
+            <div id="chartJackKnife" class="chart-box"></div>
+            <div id="jackKnifeNotes" class="callout callout-info mt-sm"></div>
+          </div>
+          <div>
+            <h3>Cambio de Posición entre Paretos y Concentración por Equipo</h3>
+            <div id="rankShiftBox" class="callout callout-warn mb-md"></div>
+            <div class="table-wrap max-h-360">
+              <table class="data-table compact" id="equipConcTable">
+                <thead>
+                  <tr>
+                    <th>Equipo</th>
+                    <th>Modo de falla</th>
+                    <th>Tipo equipo</th>
+                    <th class="num">Fallas</th>
+                    <th class="num">Detención (h)</th>
+                    <th class="num">Costo (CLP)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Tres Pareto por Modo de Falla</h2>
+            <p class="muted">Cada criterio ordenado descendentemente con su porcentaje acumulado sobre el total del subconjunto.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-sm pareto-tab-btn active" data-pareto="freq" type="button">1. Frecuencia (Avisos)</button>
+            <button class="btn btn-sm pareto-tab-btn" data-pareto="dt" type="button">2. Detención (h)</button>
+            <button class="btn btn-sm pareto-tab-btn" data-pareto="cost" type="button">3. Costo (CLP)</button>
+            <button class="btn btn-sm pareto-tab-btn" data-pareto="all3" type="button">Comparar los 3</button>
+          </div>
+        </div>
+        <div id="paretoChartsArea"></div>
+        <div class="table-wrap mt-md max-h-360">
+          <table class="data-table compact" id="paretoTable">
+            <thead>
+              <tr>
+                <th class="num">#</th>
+                <th>Modo de falla</th>
+                <th class="num">Avisos (nᵢ)</th>
+                <th class="num">Detención (h)</th>
+                <th class="num">Media (h/falla)</th>
+                <th class="num">Costo (CLP)</th>
+                <th class="num">% del criterio</th>
+                <th class="num">% Acum.</th>
+                <th>Cuadrante Jack Knife</th>
+                <th>Equipo líder</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Matriz de Criticidad 5×5 y Contraste con Ranking Histórico / A-B-C</h2>
+            <p class="muted">Escala de frecuencia desde fallas confirmadas 2025 del equipo y modo (0→1, 1→2, 2→3, 3–4→4, ≥5→5). Severidad = máx(Seguridad, Ambiente, Producción). Escalamiento si Seguridad o Ambiente = 5.</p>
+          </div>
+        </div>
+        <div class="grid-2-col">
+          <div id="chartCriticalityMatrix" class="chart-box"></div>
+          <div class="table-wrap">
+            <table class="data-table compact" id="criticalityTable">
+              <thead>
+                <tr>
+                  <th>Equipo</th>
+                  <th>Modo escenario</th>
+                  <th>A/B/C</th>
+                  <th class="num">Fallas modo</th>
+                  <th class="num">F (1–5)</th>
+                  <th class="num">Seg/Amb/Prod</th>
+                  <th class="num">Riesgo (F×S)</th>
+                  <th>Nivel / Escalamiento</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FMECA, RCM II, PROGRAMA Y ECONOMÍA -->
+    <section id="tab-intervencion" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Trazabilidad FMECA → Diagrama de Decisión RCM II → Plan de Mantenimiento</h2>
+            <p class="muted">Dos modos críticos trazados desde su función y estándar hasta la política RCM II, intervalo, recursos y OT.</p>
+          </div>
+        </div>
+        <div id="fmecaRcmContainer" class="fmeca-grid"></div>
+      </div>
+
+      <div class="grid-2-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Orden de Trabajo Detallada (<code>TF-01</code>) y Seguimiento</h2>
+              <p class="muted">Vinculada a <code>FMECA-01</code> · <code>U-600-P-009</code> (Cavitación).</p>
+            </div>
+          </div>
+          <div id="detailedWoBox"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Evaluación Económica de Tratamientos (<code>06_Tratamientos.csv</code>)</h2>
+              <p class="muted">C₀ y H₀ obtenidos dinámicamente de la cohorte anual cerrada para cada equipo y modo.</p>
+            </div>
+          </div>
+          <div class="formula-box">
+            <code>H₁ = H₀(1 - r_f)(1 - r_d)</code> · <code>L₀ = C₀ + s·H₀·m</code> · <code>L₁ = C₀(1 - r_f) + s·H₁·m</code> · <code>B_neto = L₀ - L₁ - C_trat</code>
+          </div>
+          <div class="table-wrap mt-sm">
+            <table class="data-table compact" id="tratamientosTable">
+              <thead>
+                <tr>
+                  <th>Equipo · Modo</th>
+                  <th class="num">n</th>
+                  <th class="num">C₀ (CLP)</th>
+                  <th class="num">H₀ (h)</th>
+                  <th class="num">H₁ (h)</th>
+                  <th class="num">L₀ (CLP)</th>
+                  <th class="num">L₁ (CLP)</th>
+                  <th class="num">C_trat (CLP)</th>
+                  <th class="num">B_neto (CLP)</th>
+                  <th>Riesgo</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div id="tratamientoInsight" class="callout callout-info mt-sm"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Backlog y Programa Semanal Validado (5 al 9 de Enero de 2026)</h2>
+            <p class="muted">Verificación de disponibilidad (Materiales, Permisos, Alcance), capacidad neta diaria, técnicos simultáneos y fechas límite.</p>
+          </div>
+        </div>
+        <div class="grid-2-col mb-md">
+          <div>
+            <h3>Backlog Total vs Listo por Especialidad</h3>
+            <div class="table-wrap">
+              <table class="data-table compact" id="backlogTable">
+                <thead>
+                  <tr>
+                    <th>Especialidad</th>
+                    <th class="num">HH Pendientes</th>
+                    <th class="num">HH Listas</th>
+                    <th class="num">Capacidad / sem</th>
+                    <th class="num">Backlog Total (sem.)</th>
+                    <th class="num">Backlog Listo (sem.)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="chartBacklog" class="chart-box"></div>
+        </div>
+
+        <h3>Asignación de Órdenes (<code>04_Cartera_OT.csv</code> contra <code>05_Capacidad_semanal.csv</code>)</h3>
+        <div class="table-wrap">
+          <table class="data-table compact" id="programTable">
+            <thead>
+              <tr>
+                <th>OT</th>
+                <th>Equipo</th>
+                <th>Esp.</th>
+                <th>Prio.</th>
+                <th class="num">Téc.</th>
+                <th class="num">HH</th>
+                <th>Ventana Orig.</th>
+                <th>Límite</th>
+                <th>Fecha Prog.</th>
+                <th>Horario</th>
+                <th>Estado / Restricción</th>
+                <th>ID FMECA</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="programNotes" class="callout callout-warn mt-md"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: VALIDACIÓN EXCEL, LOTE E IA -->
+    <section id="tab-validacion" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Simulación e Impacto de <code>07_Lote_prueba.csv</code> por Población</h2>
+            <p class="muted">Contraste automático entre la Base Original (1.587 filas) y Base + Lote de Prueba (1.591 filas importadas, 1.590 únicas).</p>
+          </div>
+          <div class="btn-row">
+            <button id="btnBatchApplyVal" class="btn btn-accent" type="button">Activar / Desactivar Lote en Plataforma</button>
+          </div>
+        </div>
+        <div class="grid-2-col mb-md">
+          <div class="callout callout-info">
+            <strong>Predicción fila a fila de <code>07_Lote_prueba.csv</code> (Equipo <code>U-600-P-021</code>, fuera de los 6 pilotos):</strong>
+            <ul class="clean-list mt-sm">
+              <li><strong>OT 4509001 (Aviso 8709001, Correctivo CERRADA, Cavitación, 6 h, $1.200.000):</strong> Entra a cohorte cerrada. Sube avisos cohorte (+1), detención (+6,0 h), costo (+$1.200.000) y modo <code>Cavitación</code> (+1).</li>
+              <li><strong>OT 4509002 (Preventivo CERRADA, 1 h, 2 HH, $80.000):</strong> NO entra a cohorte correctiva (ni Pareto/Jack Knife). SÍ entra a OT aceptadas (+1) y mezcla Preventivo (+1 OT, +2 HH, +$80.000).</li>
+              <li><strong>OT 4509003 (Aviso 8709002, Correctivo ABIERTA, Bajo caudal, sin duración/costo):</strong> Entra a avisos únicos totales y pendientes (ABIERTA +1), pero NO entra a cohorte cerrada ni modifica Pareto o costos.</li>
+              <li><strong>OT 4509001 (fila 4, duplicado exacto de fila 1):</strong> Detectado y excluido por control de duplicados exactos (+1 en control de duplicados). Cero doble conteo.</li>
+              <li><strong>Activos piloto (6 equipos):</strong> Sin variación en tasa de fallas ni disponibilidad porque <code>U-600-P-021</code> no pertenece al parte de operación piloto.</li>
+            </ul>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table compact" id="batchDiffTable">
+              <thead>
+                <tr>
+                  <th>Métrica</th>
+                  <th class="num">Base Original</th>
+                  <th class="num">Base + Lote</th>
+                  <th class="num">Diferencia</th>
+                  <th>Explicación de población</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Tabla de Validación contra Excel (<code>Validacion_IA</code>)</h2>
+            <p class="muted">Compara los valores calculados en Excel (editables) contra los valores recalculados en vivo por la plataforma antes de formatear, declarando tolerancias.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btnExportValidation" class="btn btn-secondary" type="button">Exportar Validación (CSV)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table compact" id="validationTable">
+            <thead>
+              <tr>
+                <th>Prueba</th>
+                <th>Unidad</th>
+                <th>Versión / Filtro</th>
+                <th class="num">Valor Excel (Editable)</th>
+                <th class="num">Valor Plataforma</th>
+                <th class="num">Diferencia</th>
+                <th>Tolerancia</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Bitácora de Apoyo de IA (3 Interacciones, Pruebas y Decisiones)</h2>
+            <p class="muted">Registro verificable de solicitudes, resultados probados, correcciones realizadas y decisiones del equipo.</p>
+          </div>
+        </div>
+        <div id="aiLogContainer" class="ai-log-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal / Drawer for Traceable Record Drill-down -->
+  <div id="drillModal" class="modal-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">Registros trazables</h3>
+          <p id="modalSubtitle" class="muted"></p>
+        </div>
+        <button id="btnCloseModal" class="btn btn-ghost" type="button">Cerrar ✕</button>
+      </div>
+      <div class="modal-body table-wrap">
+        <table class="data-table compact" id="modalTable">
+          <thead>
+            <tr>
+              <th>OT / ID</th>
+              <th>Aviso</th>
+              <th>Fecha</th>
+              <th>Equipo</th>
+              <th>Estado</th>
+              <th>Modo / Detalle</th>
+              <th class="num">Detención (h)</th>
+              <th class="num">HH</th>
+              <th class="num">Costo (CLP)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="chartTooltip" class="chart-tooltip"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
